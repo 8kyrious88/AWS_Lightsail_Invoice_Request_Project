@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Request Form</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #9191917e; }
+        .form-card { max-width: 1600px; margin: 40px auto; }
+        .section-title { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6c757d; margin-bottom: 12px; }
+        tfoot td { font-weight: 600; }
+        #items-table .form-control, #items-table .form-select { border: none; box-shadow: none; }
+        #items-table .form-control:focus, #items-table .form-select:focus { border: none; box-shadow: none; }
+        #items-table .ts-wrapper.form-control { padding: 0; }
+        #items-table .ts-control { border: none; box-shadow: none; font-size: 0.875rem; min-height: unset; }
+    </style>
+</head>
+<body>
+    <div class="container form-card">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white py-3">
+                <h5 class="mb-0">Invoice Request Form</h5>
+                <small class="opacity-75">Submit this form to admin for invoice issuance</small>
+            </div>
+
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <!-- Requestor Info -->
+                    <p class="section-title">Requestor Information</p>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label class="form-label">Requestor Name <span class="text-danger">*</span></label>
+                            <select class="form-control" name="requestor_name" id="requestor-name-select" required></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Customer <span class="text-danger">*</span></label>
+                            <select class="form-control" name="customer" id="customer-select" required></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Contact Point</label>
+                            <select class="form-control" name="point_of_contact" id="contact-point-select"></select>
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Items Table -->
+                    <p class="section-title">Item Details</p>
+                    <div class="table-responsive mb-2">
+                        <table class="table table-bordered align-middle" id="items-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 40px;">#</th>
+                                    <th>Product Name</th>
+                                    <th style="width: 70px;">Qty</th>
+                                    <th style="width: 100px;">Unit Price (w/o tax)</th>
+                                    <th style="width: 120px;">Amount</th>
+                                    <th style="width: 60px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="items-body">
+                                <tr>
+                                    <td class="row-num text-muted">1</td>
+                                    <td>
+                                        <select class="form-control form-control-sm product-select" name="product_name[]" required></select>
+                                    </td>
+                                    <td><input type="number" class="form-control form-control-sm qty" name="qty[]" min="1" value="1" required></td>
+                                    <td><input type="number" class="form-control form-control-sm unit-price" name="unit_price[]" min="0" step="0.01" placeholder="0.00" required></td>
+                                    <td><input type="text" class="form-control form-control-sm amount bg-light" name="amount[]" placeholder="0.00" readonly></td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Remove">&#x2715;</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="4" class="text-end">Total ($)</td>
+                                    <td><input type="text" id="grand-total" class="form-control form-control-sm bg-light" value="0.00" readonly></td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm mb-4" id="add-row">+ Add Item</button>
+
+                    <hr class="my-4">
+
+                    <!-- Remarks -->
+                    <p class="section-title">Remarks</p>
+                    <div class="mb-4">
+                        <textarea class="form-control" name="remarks" rows="3" placeholder="Additional notes or instructions..."></textarea>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="reset" class="btn btn-outline-secondary">Clear</button>
+                        <button type="submit" class="btn btn-primary px-4">Submit Request</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
+    {{ products_data|json_script:"products-data" }}
+    {{ employee_names|json_script:"employee_names-data" }}
+    {{ customers_data|json_script:"customers-data" }}
+    {{ contact_point_data|json_script:"contact-point-data" }}
+    <script>
+        const PRODUCTS_DATA        = JSON.parse(document.getElementById('products-data').textContent);
+        const CUSTOMERS_DATA       = JSON.parse(document.getElementById('customers-data').textContent);
+        const CONTACT_POINT_DATA   = JSON.parse(document.getElementById('contact-point-data').textContent);
+        const EMPLOYEE_OPTIONS = JSON.parse(document.getElementById('employee_names-data').textContent)
+            .map(name => ({ value: name, text: name }));
+
+        // Tracks the currently active employee (department) filter; null = no filter
+        let activeDept = null;
+        let isUpdating  = false;
+        const productTSInstances = [];
+
+        function toOption(value) { return { value, text: value }; }
+
+        function filteredProductOptions() {
+            return PRODUCTS_DATA
+                .filter(p => activeDept === null || p.department_in_charge__name === activeDept)
+                .map(p => toOption(p.display_product_name));
+        }
+
+        function filteredCustomerOptions() {
+            return CUSTOMERS_DATA
+                .filter(c => activeDept === null || c.department_in_charge__name === activeDept)
+                .map(c => toOption(c.company_name));
+        }
+
+        function filteredContactPointOptions(customer) {
+            return (customer ? CONTACT_POINT_DATA.filter(cp => cp.company_name === customer) : [])
+                .map(cp => toOption(cp.point_of_contact));
+        }
+
+        // Replace a Tom Select's option list, keeping the current value if still valid
+        function refreshTS(ts, newOptions) {
+            const prev = ts.getValue();
+            ts.clear(true);
+            ts.clearOptions();
+            ts.addOptions(newOptions);
+            ts.refreshOptions(false);
+            if (prev && newOptions.some(o => o.value === prev)) {
+                ts.setValue(prev, true);
+            }
+        }
+
+        // ── Requestor ──────────────────────────────────────────────────────────
+        const requestorTS = new TomSelect('#requestor-name-select', {
+            options: EMPLOYEE_OPTIONS,
+            placeholder: 'Search employee...',
+            allowEmptyOption: false,
+            create: false,
+            onChange(value) {
+                if (isUpdating) return;
+                isUpdating = true;
+                activeDept = value || null;
+                if (activeDept) {
+                    customerTS.unlock();
+                    contactPointTS.unlock();
+                } else {
+                    customerTS.lock();
+                    contactPointTS.lock();
+                }
+                refreshTS(customerTS, filteredCustomerOptions());
+                refreshTS(contactPointTS, filteredContactPointOptions(null));
+                productTSInstances.forEach(ts => refreshTS(ts, filteredProductOptions()));
+                isUpdating = false;
+            }
+        });
+
+        // ── Customer ───────────────────────────────────────────────────────────
+        const customerTS = new TomSelect('#customer-select', {
+            options: filteredCustomerOptions(),
+            placeholder: 'Search customer...',
+            allowEmptyOption: false,
+            create: false,
+            onChange(value) {
+                if (isUpdating) return;
+                if (!value) return;
+                isUpdating = true;
+                const found = CUSTOMERS_DATA.find(c => c.company_name === value);
+                if (found && found.department_in_charge__name) {
+                    activeDept = found.department_in_charge__name;
+                    requestorTS.setValue(activeDept, true);
+                    const pocOptions = filteredContactPointOptions(value);
+                    refreshTS(contactPointTS, pocOptions);
+                    if (pocOptions.length === 1) {
+                        contactPointTS.setValue(pocOptions[0].value, true);
+                    }
+                    productTSInstances.forEach(ts => refreshTS(ts, filteredProductOptions()));
+                }
+                isUpdating = false;
+            }
+        });
+
+        // ── Contact Point ──────────────────────────────────────────────────────
+        const contactPointTS = new TomSelect('#contact-point-select', {
+            options: filteredContactPointOptions(null),
+            placeholder: 'Search contact point...',
+            allowEmptyOption: false,
+            create: false,
+        });
+
+        // Block customer and contact point until a requestor is chosen
+        customerTS.lock();
+        contactPointTS.lock();
+
+        // ── Product rows ───────────────────────────────────────────────────────
+        function initProductTomSelect(el) {
+            const ts = new TomSelect(el, {
+                options: filteredProductOptions(),
+                placeholder: 'Search product...',
+                allowEmptyOption: false,
+                create: false,
+                onChange(value) {
+                    if (isUpdating) return;
+                    if (!value) return;
+                    isUpdating = true;
+                    const found = PRODUCTS_DATA.find(p => p.display_product_name === value);
+                    if (found && found.department_in_charge__name) {
+                        activeDept = found.department_in_charge__name;
+                        requestorTS.setValue(activeDept, true);
+                        refreshTS(customerTS, filteredCustomerOptions());
+                        productTSInstances.forEach(other => {
+                            if (other !== ts) refreshTS(other, filteredProductOptions());
+                        });
+                    }
+                    isUpdating = false;
+                }
+            });
+            productTSInstances.push(ts);
+            return ts;
+        }
+
+        document.querySelectorAll('.product-select').forEach(initProductTomSelect);
+
+        // ── Table helpers ──────────────────────────────────────────────────────
+        function calcRow(row) {
+            const qty = parseFloat(row.querySelector('.qty').value) || 0;
+            const price = parseFloat(row.querySelector('.unit-price').value) || 0;
+            const amount = (qty * price).toFixed(2);
+            row.querySelector('.amount').value = amount;
+            return parseFloat(amount);
+        }
+
+        function updateTotal() {
+            let total = 0;
+            document.querySelectorAll('#items-body tr').forEach(row => { total += calcRow(row); });
+            document.getElementById('grand-total').value = total.toFixed(2);
+        }
+
+        function reorderRows() {
+            document.querySelectorAll('#items-body tr').forEach((row, i) => {
+                row.querySelector('.row-num').textContent = i + 1;
+            });
+        }
+
+        document.getElementById('items-body').addEventListener('input', e => {
+            if (e.target.classList.contains('qty') || e.target.classList.contains('unit-price')) {
+                updateTotal();
+            }
+        });
+
+        document.getElementById('items-body').addEventListener('click', e => {
+            if (e.target.closest('.remove-row')) {
+                const rows = document.querySelectorAll('#items-body tr');
+                if (rows.length > 1) {
+                    const row = e.target.closest('tr');
+                    const selectEl = row.querySelector('.product-select');
+                    if (selectEl && selectEl.tomselect) {
+                        const idx = productTSInstances.indexOf(selectEl.tomselect);
+                        if (idx !== -1) productTSInstances.splice(idx, 1);
+                    }
+                    row.remove();
+                    reorderRows();
+                    updateTotal();
+                }
+            }
+        });
+
+        document.getElementById('add-row').addEventListener('click', () => {
+            const tbody = document.getElementById('items-body');
+            const rowCount = tbody.querySelectorAll('tr').length + 1;
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `
+                <td class="row-num text-muted">${rowCount}</td>
+                <td><select class="form-control form-control-sm product-select" name="product_name[]" required></select></td>
+                <td><input type="number" class="form-control form-control-sm qty" name="qty[]" min="1" value="1" required></td>
+                <td><input type="number" class="form-control form-control-sm unit-price" name="unit_price[]" min="0" step="0.01" placeholder="0.00" required></td>
+                <td><input type="text" class="form-control form-control-sm amount bg-light" name="amount[]" placeholder="0.00" readonly></td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Remove">&#x2715;</button>
+                </td>`;
+            tbody.appendChild(newRow);
+            initProductTomSelect(newRow.querySelector('.product-select'));
+        });
+    </script>
+</body>
+</html>
