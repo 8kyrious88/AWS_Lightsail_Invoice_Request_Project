@@ -1,13 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice Request Form</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+{% extends 'base.html' %}
+
+{% block title %}Order Request Withdrawal Form{% endblock %}
+
+{% block extra_css %}
     <link href="https://cdn.jsdelivr.net/npm/tom-select/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <style>
-        body { background-color: #9191917e; }
         .form-card { max-width: 1600px; margin: 40px auto; }
         .section-title { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6c757d; margin-bottom: 12px; }
         tfoot td { font-weight: 600; }
@@ -15,36 +12,123 @@
         #items-table .form-control:focus, #items-table .form-select:focus { border: none; box-shadow: none; }
         #items-table .ts-wrapper.form-control { padding: 0; }
         #items-table .ts-control { border: none; box-shadow: none; font-size: 0.875rem; min-height: unset; }
+        /* Tom Select hard-codes min-width:7rem on this input, which (being a flex
+           child) beats any width/max-width put on its ancestors and forces the
+           column to grow around it. Zero it out so the input actually shrinks to
+           fit the column instead of stretching it. The input itself can never wrap
+           (a hard HTML limitation of <input>), but that's fine since the selected
+           value is actually displayed via the separate .item element below, which
+           we let wrap onto multiple lines instead. */
+        #items-table .ts-control > input {
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        #items-table .ts-control > .item {
+            min-width: 0;
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: break-word;
+            word-break: break-word;
+        }
+        #items-table { min-width: 640px; }
+        #items-table .product-select { min-width: 160px; }
+        #items-table .col-num { width: 40px; }
+        #items-table .col-qty { width: 70px; }
+        #items-table .col-price { width: 100px; }
+        #items-table .col-amount { width: 120px; }
+        #items-table .col-action { width: 60px; }
+
+        @media (max-width: 576px) {
+            .form-card { margin: 0 auto; }
+            .card-body { padding: 1rem !important; }
+            /* 16px prevents iOS Safari from auto-zooming the page on input focus */
+            #items-table .form-control, #items-table .form-select, #items-table .ts-control {
+                font-size: 16px;
+            }
+            .cc-email-input { font-size: 16px; }
+            .form-actions { flex-direction: column; }
+            .form-actions .btn { width: 100%; }
+
+            /* table-layout:fixed locks each column to the width declared here, so a
+               column's width never changes no matter what's inside it — a long
+               product name wraps onto multiple lines (growing the row's height)
+               instead of stretching the column (which is what auto layout would
+               otherwise do). */
+            #items-table { min-width: 360px; table-layout: fixed; }
+            /* Bootstrap's default cell padding (0.5rem = 8px on every side) eats a
+               lot of the already-tight mobile columns. Shrink it here. */
+            #items-table td, #items-table th { padding: 0.3rem 0.25rem; }
+            /* The <td> padding above is the cell's own; the input/select controls
+               inside it carry their own separate padding on top of that. Bootstrap's
+               .form-control-sm defaults to .25rem .5rem, and Tom Select's .ts-control
+               defaults to .375rem .75rem PLUS a right side reserved for the dropdown
+               caret (--ts-pr-caret: 2.25rem = 36px) — both need shrinking too. */
+            #items-table .form-control, #items-table .form-select {
+                padding: 0.25rem 0.3rem;
+            }
+            #items-table .ts-wrapper.single { --ts-pr-caret: 1.1rem; }
+            #items-table .ts-control { padding: 0.25rem 0.3rem; }
+            #items-table .product-select { min-width: 0; }
+            #items-table .col-num { display: none; }
+            #items-table .col-product { width: 40%; }
+            #items-table .col-qty { width: 15%; }
+            #items-table .col-price { width: 20%; }
+            #items-table .col-amount { width: 20%; }
+            #items-table .col-action { width: 30px; padding-left: 0; padding-right: 0; }
+        }
     </style>
-</head>
-<body>
+{% endblock %}
+
+{% block content %}
     <div class="container form-card">
         <div class="card shadow-sm">
-            <div class="card-header bg-primary text-white py-3">
-                <h5 class="mb-0">Invoice Request Form</h5>
-                <small class="opacity-75">Submit this form to admin for invoice issuance</small>
-            </div>
 
             <div class="card-body p-4">
-                <form method="post">
+                <form method="post" id="invoice-form">
                     {% csrf_token %}
+
+                    {% if header_form.errors or items_invalid %}
+                        <div class="alert alert-danger">Please correct the errors below and resubmit.</div>
+                    {% endif %}
+                    {% for message in messages %}
+                        <script>alert("{{ message|escapejs }}");</script>
+                    {% endfor %}
 
                     <!-- Requestor Info -->
                     <p class="section-title">Requestor Information</p>
                     <div class="row g-3 mb-4">
-                        <div class="col-md-4">
-                            <label class="form-label">Requestor Name <span class="text-danger">*</span></label>
-                            <select class="form-control" name="requestor_name" id="requestor-name-select" required></select>
+                        <div class="col-md-3">
+                            <label class="form-label">Requestor Name</label>
+                            <input type="text" class="form-control bg-light" value="{{ employee.name }}" readonly>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label">Customer <span class="text-danger">*</span></label>
                             <select class="form-control" name="customer" id="customer-select" required></select>
+                            {% if header_form.customer.errors %}<div class="text-danger small mt-1">{{ header_form.customer.errors|join:", " }}</div>{% endif %}
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Contact Point</label>
+                        <div class="col-md-3">
+                            <label class="form-label">(Auto-fill) Database Delivery Address</label>
+                            <select class="form-control" id="delivery-address-select"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">(Auto-fill) Database Contact Point</label>
                             <select class="form-control" name="point_of_contact" id="contact-point-select"></select>
+                            {% if header_form.point_of_contact.errors %}<div class="text-danger small mt-1">{{ header_form.point_of_contact.errors|join:", " }}</div>{% endif %}
                         </div>
                     </div>
+                    <hr class="my-4">
+                    <p class="section-title">Input if data is missing</p>
+                    <div class="row g-3 mb-4">
+                        <div class="col-12">
+                            <label class="form-label">Delivery Details (Editable)</label>
+                            <textarea class="form-control" name="delivery_address" id="delivery-address-input" rows="2" placeholder="Company Name, Delivery Address & Contact Details">{{ header_form.delivery_address.value|default:'' }}</textarea>
+                            {% if header_form.delivery_address.errors %}<div class="text-danger small mt-1">{{ header_form.delivery_address.errors|join:", " }}</div>{% endif %}
+                        </div>
+                    </div>
+
 
                     <hr class="my-4">
 
@@ -54,33 +138,40 @@
                         <table class="table table-bordered align-middle" id="items-table">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="width: 40px;">#</th>
-                                    <th>Product Name</th>
-                                    <th style="width: 70px;">Qty</th>
-                                    <th style="width: 100px;">Unit Price (w/o tax)</th>
-                                    <th style="width: 120px;">Amount</th>
-                                    <th style="width: 60px;"></th>
+                                    <th class="col-num">#</th>
+                                    <th class="col-product">Product Name</th>
+                                    <th class="col-qty">Qty</th>
+                                    <th class="col-price">
+                                        <span class="d-none d-sm-inline">Unit Price (w/o tax)</span>
+                                        <span class="d-inline d-sm-none">Price</span>
+                                    </th>
+                                    <th class="col-amount">
+                                        <span class="d-none d-sm-inline">Amount</span>
+                                        <span class="d-inline d-sm-none">Amt</span>
+                                    </th>
+                                    <th class="col-action"></th>
                                 </tr>
                             </thead>
                             <tbody id="items-body">
                                 <tr>
-                                    <td class="row-num text-muted">1</td>
-                                    <td>
+                                    <td class="row-num text-muted col-num">1</td>
+                                    <td class="col-product">
                                         <select class="form-control form-control-sm product-select" name="product_name[]" required></select>
                                     </td>
-                                    <td><input type="number" class="form-control form-control-sm qty" name="qty[]" min="1" value="1" required></td>
-                                    <td><input type="number" class="form-control form-control-sm unit-price" name="unit_price[]" min="0" step="0.01" placeholder="0.00" required></td>
-                                    <td><input type="text" class="form-control form-control-sm amount bg-light" name="amount[]" placeholder="0.00" readonly></td>
-                                    <td class="text-center">
+                                    <td class="col-qty"><input type="number" class="form-control form-control-sm qty" name="qty[]" min="1" value="1" required></td>
+                                    <td class="col-price"><input type="number" class="form-control form-control-sm unit-price" name="unit_price[]" min="0" step="0.01" placeholder="0.00" required></td>
+                                    <td class="col-amount"><input type="text" class="form-control form-control-sm amount bg-light" name="amount[]" placeholder="0.00" readonly></td>
+                                    <td class="text-center col-action">
                                         <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Remove">&#x2715;</button>
                                     </td>
                                 </tr>
                             </tbody>
                             <tfoot class="table-light">
                                 <tr>
-                                    <td colspan="4" class="text-end">Total ($)</td>
-                                    <td><input type="text" id="grand-total" class="form-control form-control-sm bg-light" value="0.00" readonly></td>
-                                    <td></td>
+                                    <td class="col-num"></td>
+                                    <td colspan="3" class="text-end">Total ($)</td>
+                                    <td class="col-amount"><input type="text" id="grand-total" class="form-control form-control-sm bg-light" value="0.00" readonly></td>
+                                    <td class="col-action"></td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -90,13 +181,29 @@
                     <hr class="my-4">
 
                     <!-- Remarks -->
-                    <p class="section-title">Remarks</p>
+                    <p class="section-title">Remarks 
+                        (Loose Qty, Discount, Delivery Instructions)</p>
                     <div class="mb-4">
-                        <textarea class="form-control" name="remarks" rows="3" placeholder="Additional notes or instructions..."></textarea>
+                        <textarea class="form-control" name="remarks" rows="3" placeholder="Additional notes or instructions...">{{ header_form.remarks.value|default:'' }}</textarea>
+                        {% if header_form.remarks.errors %}<div class="text-danger small mt-1">{{ header_form.remarks.errors|join:", " }}</div>{% endif %}
                     </div>
-
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label">Receiver Email</label>
+                            <input type="email" class="form-control bg-light" id="receiver-email-display" value="{{ receiver_email }}" readonly>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label">CC Email (Can be left blank)</label>
+                            <input type="email" class="form-control cc-email-input" name="cc_emails" id="cc-email-input" multiple autocomplete="off" value="{{ header_form.cc_emails.value|default:'' }}">
+                            
+                            {% if header_form.cc_emails.errors %}<div class="text-danger small mt-1">{{ header_form.cc_emails.errors|join:", " }}</div>{% endif %}
+                        </div>
+                    </div>
+                    {% if items_invalid %}
+                        <div class="text-danger small mb-3">One or more item rows are invalid — please re-enter the item details below.</div>
+                    {% endif %}
                     <!-- Actions -->
-                    <div class="d-flex justify-content-end gap-2">
+                    <div class="d-flex justify-content-end gap-2 form-actions">
                         <button type="reset" class="btn btn-outline-secondary">Clear</button>
                         <button type="submit" class="btn btn-primary px-4">Submit Request</button>
                     </div>
@@ -104,45 +211,97 @@
             </div>
         </div>
     </div>
+{% endblock %}
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+{% block extra_js %}
     <script src="https://cdn.jsdelivr.net/npm/tom-select/dist/js/tom-select.complete.min.js"></script>
     {{ products_data|json_script:"products-data" }}
-    {{ employee_names|json_script:"employee_names-data" }}
     {{ customers_data|json_script:"customers-data" }}
     {{ contact_point_data|json_script:"contact-point-data" }}
+    {{ department_emails|json_script:"department-emails-data" }}
+    {{ header_initial|json_script:"header-initial-data" }}
     <script>
         const PRODUCTS_DATA        = JSON.parse(document.getElementById('products-data').textContent);
         const CUSTOMERS_DATA       = JSON.parse(document.getElementById('customers-data').textContent);
         const CONTACT_POINT_DATA   = JSON.parse(document.getElementById('contact-point-data').textContent);
-        const EMPLOYEE_OPTIONS = JSON.parse(document.getElementById('employee_names-data').textContent)
-            .map(name => ({ value: name, text: name }));
-
-        // Tracks the currently active employee (department) filter; null = no filter
-        let activeDept = null;
+        const DEPARTMENT_EMAILS    = JSON.parse(document.getElementById('department-emails-data').textContent);
+        const DEFAULT_CC_EMAIL     = "{{ default_cc_email|escapejs }}";
+        const HEADER_INITIAL       = JSON.parse(document.getElementById('header-initial-data').textContent);
+        // Keyed by employee id (not name) so two employees sharing the same name
+        // never see each other's assigned customers.
+        let activeEmployeeId = {{ employee.pk }};
         let isUpdating  = false;
+        let isRestoring = false;
         const productTSInstances = [];
+
+        // ── CC Email autofill ─────────────────────────────────────────────────
+        // Only autofill when the field is still empty, so a resubmission after a
+        // validation error keeps whatever the user actually typed.
+        const ccEmailInput = document.getElementById('cc-email-input');
+        if (!ccEmailInput.value.trim()) {
+            ccEmailInput.value = [...DEPARTMENT_EMAILS, DEFAULT_CC_EMAIL].filter(Boolean).join(', ');
+        }
 
         function toOption(value) { return { value, text: value }; }
 
         function filteredProductOptions() {
-            return PRODUCTS_DATA
-                .filter(p => activeDept === null || p.department_in_charge__name === activeDept)
-                .map(p => toOption(p.display_product_name));
+            return [...new Map(
+                PRODUCTS_DATA
+                    .map(p => [p.display_product_name, toOption(p.display_product_name)])
+            ).values()];
         }
 
         function filteredCustomerOptions() {
             return CUSTOMERS_DATA
-                .filter(c => activeDept === null || c.department_in_charge__name === activeDept)
+                .filter(c => activeEmployeeId === null || c.person_in_charge__id === activeEmployeeId)
                 .map(c => toOption(c.company_name));
         }
 
-        function filteredContactPointOptions(customer) {
+        function filteredDeliveryAddressOptions(customer) {
+            if (!customer) return [];
+            const seen = new Map();
+            CONTACT_POINT_DATA
+                .filter(cp => cp.company_name === customer && cp.delivery_address)
+                .forEach(cp => {
+                    if (!seen.has(cp.delivery_address)) {
+                        seen.set(cp.delivery_address, toOption(cp.delivery_address));
+                    }
+                });
+            return [...seen.values()];
+        }
+
+        // Some customers have multiple contacts sharing the exact same
+        // delivery address, so Contact Point stays a real dropdown — narrowed
+        // to that address, but still a genuine choice rather than a guess.
+        function filteredContactPointOptionsForAddress(customer, address) {
+            if (!customer || !address) return [];
+            return CONTACT_POINT_DATA
+                .filter(cp => cp.company_name === customer && cp.delivery_address === address)
+                .map(cp => toOption(cp.point_of_contact));
+        }
+
+        // All contacts for a customer regardless of address — used only to
+        // rebuild Contact Point's option list when restoring a previous
+        // selection after a validation error (see bottom of this script).
+        function allContactPointOptions(customer) {
             return (customer ? CONTACT_POINT_DATA.filter(cp => cp.company_name === customer) : [])
                 .map(cp => toOption(cp.point_of_contact));
         }
 
-        // Replace a Tom Select's option list, keeping the current value if still valid
+        // Fills the editable Delivery Address textarea and narrows Contact
+        // Point's options to that address, auto-selecting when there's only
+        // one. The textarea stays freely editable afterwards.
+        function applyDeliveryAddressSelection(customerValue, addressValue) {
+            const addressInput = document.getElementById('delivery-address-input');
+            addressInput.value = addressValue || '';
+
+            const pocOptions = filteredContactPointOptionsForAddress(customerValue, addressValue);
+            refreshTS(contactPointTS, pocOptions);
+            if (pocOptions.length === 1) {
+                contactPointTS.setValue(pocOptions[0].value, true);
+            }
+        }
+
         function refreshTS(ts, newOptions) {
             const prev = ts.getValue();
             ts.clear(true);
@@ -154,88 +313,74 @@
             }
         }
 
-        // ── Requestor ──────────────────────────────────────────────────────────
-        const requestorTS = new TomSelect('#requestor-name-select', {
-            options: EMPLOYEE_OPTIONS,
-            placeholder: 'Search employee...',
-            allowEmptyOption: false,
-            create: false,
-            onChange(value) {
-                if (isUpdating) return;
-                isUpdating = true;
-                activeDept = value || null;
-                if (activeDept) {
-                    customerTS.unlock();
-                    contactPointTS.unlock();
-                } else {
-                    customerTS.lock();
-                    contactPointTS.lock();
-                }
-                refreshTS(customerTS, filteredCustomerOptions());
-                refreshTS(contactPointTS, filteredContactPointOptions(null));
-                productTSInstances.forEach(ts => refreshTS(ts, filteredProductOptions()));
-                isUpdating = false;
-            }
-        });
-
         // ── Customer ───────────────────────────────────────────────────────────
         const customerTS = new TomSelect('#customer-select', {
             options: filteredCustomerOptions(),
-            placeholder: 'Search customer...',
+            placeholder: 'Search',
             allowEmptyOption: false,
             create: false,
+            dropdownParent: 'body',
             onChange(value) {
                 if (isUpdating) return;
                 if (!value) return;
                 isUpdating = true;
-                const found = CUSTOMERS_DATA.find(c => c.company_name === value);
-                if (found && found.department_in_charge__name) {
-                    activeDept = found.department_in_charge__name;
-                    requestorTS.setValue(activeDept, true);
-                    const pocOptions = filteredContactPointOptions(value);
-                    refreshTS(contactPointTS, pocOptions);
-                    if (pocOptions.length === 1) {
-                        contactPointTS.setValue(pocOptions[0].value, true);
+                const addressOptions = filteredDeliveryAddressOptions(value);
+                refreshTS(deliveryAddressTS, addressOptions);
+                if (!isRestoring) {
+                    if (addressOptions.length === 1) {
+                        deliveryAddressTS.setValue(addressOptions[0].value, true);
+                        applyDeliveryAddressSelection(value, addressOptions[0].value);
+                    } else {
+                        applyDeliveryAddressSelection(null, null);
                     }
-                    productTSInstances.forEach(ts => refreshTS(ts, filteredProductOptions()));
                 }
                 isUpdating = false;
             }
         });
 
-        // ── Contact Point ──────────────────────────────────────────────────────
-        const contactPointTS = new TomSelect('#contact-point-select', {
-            options: filteredContactPointOptions(null),
-            placeholder: 'Search contact point...',
+        // ── Delivery Address ──────────────────────────────────────────────────
+        const deliveryAddressTS = new TomSelect('#delivery-address-select', {
+            options: filteredDeliveryAddressOptions(null),
+            placeholder: 'Search',
             allowEmptyOption: false,
             create: false,
+            dropdownParent: 'body',
+            onChange(value) {
+                applyDeliveryAddressSelection(customerTS.getValue(), value);
+            }
         });
 
-        // Block customer and contact point until a requestor is chosen
-        customerTS.lock();
-        contactPointTS.lock();
+        // ── Contact Point ──────────────────────────────────────────────────────
+        // Options are narrowed to the selected delivery address (see
+        // applyDeliveryAddressSelection); this instance just needs to exist so
+        // that narrowing has somewhere to write to.
+        const contactPointTS = new TomSelect('#contact-point-select', {
+            options: [],
+            placeholder: 'Search',
+            allowEmptyOption: false,
+            create: false,
+            dropdownParent: 'body',
+        });
+
 
         // ── Product rows ───────────────────────────────────────────────────────
         function initProductTomSelect(el) {
             const ts = new TomSelect(el, {
                 options: filteredProductOptions(),
-                placeholder: 'Search product...',
+                placeholder: 'Select a product...',
                 allowEmptyOption: false,
                 create: false,
+                dropdownParent: 'body',
                 onChange(value) {
-                    if (isUpdating) return;
-                    if (!value) return;
-                    isUpdating = true;
-                    const found = PRODUCTS_DATA.find(p => p.display_product_name === value);
-                    if (found && found.department_in_charge__name) {
-                        activeDept = found.department_in_charge__name;
-                        requestorTS.setValue(activeDept, true);
-                        refreshTS(customerTS, filteredCustomerOptions());
-                        productTSInstances.forEach(other => {
-                            if (other !== ts) refreshTS(other, filteredProductOptions());
-                        });
+                    const row = el.closest('tr');
+                    const unitPriceInput = row.querySelector('.unit-price');
+                    if (value) {
+                        const product = PRODUCTS_DATA.find(p => p.display_product_name === value);
+                        if (product && product.default_price != null) {
+                            unitPriceInput.value = parseFloat(product.default_price).toFixed(2);
+                            updateTotal();
+                        }
                     }
-                    isUpdating = false;
                 }
             });
             productTSInstances.push(ts);
@@ -243,6 +388,26 @@
         }
 
         document.querySelectorAll('.product-select').forEach(initProductTomSelect);
+
+        // ── Restore selections after a failed submission ──────────────────────
+        // Delivery Address (the textarea) is rendered with its bound form
+        // value directly (server-side). Customer and Contact Point are
+        // TomSelect widgets with no native value attribute, so they need
+        // restoring here. isRestoring stops the customer change from
+        // re-triggering the auto-fill/clear cascade and wiping the textarea
+        // that was just rendered.
+        if (HEADER_INITIAL.customer) {
+            isRestoring = true;
+            customerTS.setValue(HEADER_INITIAL.customer);
+            isRestoring = false;
+        }
+        if (HEADER_INITIAL.point_of_contact) {
+            // Rebuild the full (unfiltered-by-address) option list for this
+            // customer so the previous selection has something to attach to,
+            // then silently select it.
+            refreshTS(contactPointTS, allContactPointOptions(HEADER_INITIAL.customer));
+            contactPointTS.setValue(HEADER_INITIAL.point_of_contact, true);
+        }
 
         // ── Table helpers ──────────────────────────────────────────────────────
         function calcRow(row) {
@@ -293,17 +458,67 @@
             const rowCount = tbody.querySelectorAll('tr').length + 1;
             const newRow = document.createElement('tr');
             newRow.innerHTML = `
-                <td class="row-num text-muted">${rowCount}</td>
-                <td><select class="form-control form-control-sm product-select" name="product_name[]" required></select></td>
-                <td><input type="number" class="form-control form-control-sm qty" name="qty[]" min="1" value="1" required></td>
-                <td><input type="number" class="form-control form-control-sm unit-price" name="unit_price[]" min="0" step="0.01" placeholder="0.00" required></td>
-                <td><input type="text" class="form-control form-control-sm amount bg-light" name="amount[]" placeholder="0.00" readonly></td>
-                <td class="text-center">
+                <td class="row-num text-muted col-num">${rowCount}</td>
+                <td class="col-product"><select class="form-control form-control-sm product-select" name="product_name[]" required></select></td>
+                <td class="col-qty"><input type="number" class="form-control form-control-sm qty" name="qty[]" min="1" value="1" required></td>
+                <td class="col-price"><input type="number" class="form-control form-control-sm unit-price" name="unit_price[]" min="0" step="0.01" placeholder="0.00" required></td>
+                <td class="col-amount"><input type="text" class="form-control form-control-sm amount bg-light" name="amount[]" placeholder="0.00" readonly></td>
+                <td class="text-center col-action">
                     <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Remove">&#x2715;</button>
                 </td>`;
             tbody.appendChild(newRow);
             initProductTomSelect(newRow.querySelector('.product-select'));
         });
+
+        // ── Below-threshold price confirmation ─────────────────────────────────
+        // Purely a heads-up for the requester; the server independently re-checks
+        // this and decides whether to CC the head of department, regardless of
+        // what happens here.
+        const DEFAULT_PRICE_BY_PRODUCT = new Map(
+            PRODUCTS_DATA.map(p => [p.display_product_name, parseFloat(p.default_price)])
+        );
+
+        document.getElementById('invoice-form').addEventListener('submit', function (e) {
+            const belowThreshold = [];
+            document.querySelectorAll('#items-body tr').forEach(row => {
+                const productSelectEl = row.querySelector('.product-select');
+                const unitPriceEl = row.querySelector('.unit-price');
+                const productName = productSelectEl ? productSelectEl.value : '';
+                const unitPrice = parseFloat(unitPriceEl ? unitPriceEl.value : '');
+                if (!productName || isNaN(unitPrice)) return;
+                const defaultPrice = DEFAULT_PRICE_BY_PRODUCT.get(productName);
+                if (defaultPrice != null && unitPrice < defaultPrice) {
+                    belowThreshold.push(`${productName}: $${unitPrice.toFixed(2)} (default $${defaultPrice.toFixed(2)})`);
+                }
+            });
+
+            if (belowThreshold.length) {
+                // Blur the currently-focused field first: on some mobile browsers,
+                // calling confirm() while the on-screen keyboard is still open/
+                // transitioning can suppress or instantly dismiss the dialog.
+                if (document.activeElement && document.activeElement.blur) {
+                    document.activeElement.blur();
+                }
+                const message =
+                    'The following item(s) are priced below the default price:\n\n' +
+                    belowThreshold.map(line => `- ${line}`).join('\n') +
+                    '\n\nYour head of department will be CC\'d on this request for review. Continue?';
+                if (!window.confirm(message)) {
+                    e.preventDefault();
+                    return;
+                }
+            }
+
+            // At this point the form is actually going to submit. Disable the
+            // button so repeated/rapid clicks (or a slow connection) can't fire
+            // multiple submissions before the page navigates away. Safe to leave
+            // disabled: if validation fails server-side, the response is a fresh
+            // page render with its own enabled button, not this same DOM.
+            const submitBtn = document.querySelector('#invoice-form button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Submitting...';
+            }
+        });
     </script>
-</body>
-</html>
+{% endblock %}

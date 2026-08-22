@@ -1,0 +1,75 @@
+INVOICE REQUEST PORTAL - USER GUIDE
+=====================================
+
+This guide walks you through submitting an invoice request through the
+portal, from logging in to receiving confirmation.
+
+
+1. LOG IN
+---------
+  1. Open the portal in your browser.
+  2. Enter your username and password.
+  3. Click "Sign In".
+
+  Note: If you see "Invalid username or password", double-check your
+  credentials or contact your admin for a reset.
+
+
+2. FILL IN REQUESTOR INFORMATION
+---------------------------------
+  1. Your Requestor Name is filled in automatically - no action needed.
+  2. Select the Customer from the dropdown (type to search). The list
+     only shows customers assigned to your department.
+  3. Select the Contact Point for that customer. If the customer has
+     only one contact point, it's selected automatically.
+  4. Check the CC Email field - it's pre-filled with your department
+     colleagues' emails. Edit or add addresses as needed (comma-separated).
+
+
+3. ADD ITEM DETAILS
+--------------------
+  1. In the Item Details table, select a Product Name from the dropdown
+     (only products available for the selected customer are shown).
+  2. Enter the Qty (quantity).
+  3. The Unit Price auto-fills with the product's default price - adjust
+     it if needed.
+  4. The Amount and the Total at the bottom calculate automatically.
+  5. Click "+ Add Item" to add more product rows, or click the "x"
+     button on a row to remove it.
+
+  Note: You must select a customer before product options appear in
+  the dropdown.
+
+
+4. ADD REMARKS (OPTIONAL)
+--------------------------
+  Use the Remarks box for any additional notes or special instructions
+  related to the request.
+
+
+5. SUBMIT THE REQUEST
+----------------------
+  1. Review the customer, contact point, items, and total.
+  2. Click "Submit Request".
+  3. On success, you'll see a green confirmation message and the form
+     resets for your next request. Each submission is assigned a unique
+     reference number (e.g., IR-00001).
+
+  Note: If you see a red error message, check the highlighted fields -
+  common causes are a missing customer/product selection or an invalid
+  CC email address.
+
+
+6. LOG OUT
+----------
+  Click "Logout" in the top-right corner of the page when you're done.
+
+
+QUICK REFERENCE
+================
+  Step 1  Log in with your username and password
+  Step 2  Select customer and contact point
+  Step 3  Review/edit CC emails
+  Step 4  Add product line items (qty, price auto-fills)
+  Step 5  Add remarks if needed
+  Step 6  Submit and note your reference number
