@@ -92,7 +92,7 @@ def home(request):
                                 delivery_address=delivery_address,
                                 point_of_contact=poc,
                                 contact_no=phone_number,
-                                pic_email_address="chunping.ng@gjh.com.sg, "+", ".join(cc_emails),
+                                pic_email_address=", ".join(cc_emails),
                                 requester_email=employee.email,
                                 serial_number=serial_number,
                                 customer_code=customer_code,
